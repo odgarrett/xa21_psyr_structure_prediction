@@ -1,0 +1,130 @@
+4Z63:
+  pdb_id: 4Z63
+  short_name: AtPSKR1_ECD + PSK (2x TYS)
+  title: The plant peptide hormone receptor in arabidopsis
+  resolution_angstrom: 2.514
+  citation:
+    title: Allosteric receptor activation by the plant peptide hormone phytosulfokine
+    journal: Nature
+    year: 2015
+    doi: ''
+  reference_text: Wang et al. (2015), Nature 525:265-268
+  known_doi: 10.1038/nature14858
+  rationale: Binary plant LRR-RK ectodomain bound to phytosulfokine carrying two authentic TYS sulfotyrosine
+    residues in the crystal structure; verifies native TYS handling across engines.
+  caveat: null
+  cif_path: data/pdb_refs/4Z63.cif
+  cif_url: https://files.rcsb.org/download/4Z63.cif
+  entry_url: https://data.rcsb.org/rest/v1/core/entry/4Z63
+  receptor_chain: A
+  receptor_description: Phytosulfokine receptor 1
+  receptor_uniprot:
+  - Q9ZVR7
+  receptor_length: 631
+  receptor_sequence: ESQTTSRCHPHDLEALRDFIAHLEPKPDGWINSSSSTDCCNWTGITCNSNNTGRVIRLELGNKKLSGKLSESLGKLDEIRVLNLSRNFIKDSIPLSIFNLKNLQTLDLSSNDLSGGIPTSINLPALQSFDLSSNKFNGSLPSHICHNSTQIRVVKLAVNYFAGNFTSGFGKCVLLEHLCLGMNDLTGNIPEDLFHLKRLNLLGIQENRLSGSLSREIRNLSSLVRLDVSWNLFSGEIPDVFDELPQLKFFLGQTNGFIGGIPKSLANSPSLNLLNLRNNSLSGRLMLNCTAMIALNSLDLGTNRFNGRLPENLPDCKRLKNVNLARNTFHGQVPESFKNFESLSYFSLSNSSLANISSALGILQHCKNLTTLVLTLNFHGEALPDDSSLHFEKLKVLVVANCRLTGSMPRWLSSSNELQLLDLSWNRLTGAIPSWIGDFKALFYLDLSNNSFTGEIPKSLTKLESLTSRNISVNEPSPDFPFFMKRNESARALQYNQIFGFPPTIELGHNNLSGPIWEEFGNLKKLHVFDLKWNALSGSIPSSLSGMTSLEALDLSNNRLSGSIPVSLQQLSFLSKFSVAYNNLSGVIPSGGQFQTFPNSSFESNHLCGEHRFPCSEGTESALIKHHHHHH
+  peptide_chain: P
+  peptide_description: Phytosulfokine
+  peptide_length: 5
+  peptide_sequence: YIYTQ
+  crystal_peptide_sequence: YIYTQ
+  crystal_peptide_mods: TYS:1;TYS:3
+  fold_peptide_mods: TYS:1;TYS:3
+  cif_polymer_chains:
+    A:
+      polymer_length: 610
+      nonstd_residues: []
+    P:
+      polymer_length: 5
+      nonstd_residues:
+      - TYS:28
+      - TYS:30
+6S6Q:
+  pdb_id: 6S6Q
+  short_name: AtGSO1/SGN3_ECD + CIF2 (1x TYS)
+  title: Crystal structure of the LRR ectodomain of the plant membrane receptor kinase GASSHO1/SCHENGEN3
+    from Arabidopsis thaliana in complex with CASPARIAN STRIP INTEGRITY FACTOR 2.
+  resolution_angstrom: 2.95
+  citation:
+    title: Molecular mechanism for the recognition of sequence-divergent CIF peptides by the plant receptor
+      kinases GSO1/SGN3 and GSO2.
+    journal: Proc.Natl.Acad.Sci.USA
+    year: 2020
+    doi: ''
+  reference_text: Okuda et al. (2020), PNAS 117:2693-2703
+  known_doi: 10.1073/pnas.1911553117
+  rationale: "Binary LRR-RK Subfamily XI ectodomain bound to a 21-aa single-sTyr peptide (CIF2, authentic\
+    \ TYS:2) along the inner concave LRR groove \u2014 the closest experimental structural analog to PSYR-PSY/RaxX."
+  caveat: null
+  cif_path: data/pdb_refs/6S6Q.cif
+  cif_url: https://files.rcsb.org/download/6S6Q.cif
+  entry_url: https://data.rcsb.org/rest/v1/core/entry/6S6Q
+  receptor_chain: A
+  receptor_description: LRR receptor-like serine/threonine-protein kinase GSO1
+  receptor_uniprot:
+  - C0LGQ5
+  receptor_length: 863
+  receptor_sequence: GSSMGQPGIINNDLQTLLEVKKSLVTNPQEDDPLRQWNSDNINYCSWTGVTCDNTGLFRVIALNLTGLGLTGSISPWFGRFDNLIHLDLSSNNLVGPIPTALSNLTSLESLFLFSNQLTGEIPSQLGSLVNIRSLRIGDNELVGDIPETLGNLVNLQMLALASCRLTGPIPSQLGRLVRVQSLILQDNYLEGPIPAELGNCSDLTVFTAAENMLNGTIPAELGRLENLEILNLANNSLTGEIPSQLGEMSQLQYLSLMANQLQGLIPKSLADLGNLQTLDLSANNLTGEIPEEFWNMSQLLDLVLANNHLSGSLPKSICSNNTNLEQLVLSGTQLSGEIPVELSKCQSLKQLDLSNNSLAGSIPEALFELVELTDLYLHNNTLEGTLSPSISNLTNLQWLVLYHNNLEGKLPKEISALRKLEVLFLYENRFSGEIPQEIGNCTSLKMIDMFGNHFEGEIPPSIGRLKELNLLHLRQNELVGGLPASLGNCHQLNILDLADNQLSGSIPSSFGFLKGLEQLMLYNNSLQGNLPDSLISLRNLTRINLSHNRLNGTIHPLCGSSSYLSFDVTNNGFEDEIPLELGNSQNLDRLRLGKNQLTGKIPWTLGKIRELSLLDMSSNALTGTIPLQLVLCKKLTHIDLNNNFLSGPIPPWLGKLSQLGELKLSSNQFVESLPTELFNCTKLLVLSLDGNSLNGSIPQEIGNLGALNVLNLDKNQFSGSLPQAMGKLSKLYELRLSRNSLTGEIPVEIGQLQDLQSALDLSYNNFTGDIPSTIGTLSKLETLDLSHNQLTGEVPGSVGDMKSLGYLNVSFNNLGGKLKKQFSRWPADSFLGNTGLCGSPLSRCNRVRSNNKQQGLENLYFQ
+  peptide_chain: C
+  peptide_description: Protein CASPARIAN STRIP INTEGRITY FACTOR 2
+  peptide_length: 21
+  peptide_sequence: DYGHSSPKPKLVRPPFKLIPN
+  crystal_peptide_sequence: DYGHSSPKPKLVRPPFKLIPN
+  crystal_peptide_mods: TYS:2
+  fold_peptide_mods: TYS:2
+  cif_polymer_chains:
+    A:
+      polymer_length: 833
+      nonstd_residues: []
+    B:
+      polymer_length: 833
+      nonstd_residues: []
+    C:
+      polymer_length: 21
+      nonstd_residues:
+      - TYS:64
+    D:
+      polymer_length: 21
+      nonstd_residues:
+      - TYS:64
+5HYX:
+  pdb_id: 5HYX
+  short_name: AtRGFR1/RGI3_ECD + RGF1 (RxGG sTyr pocket)
+  title: Plant peptide hormone receptor RGFR1 in complex with RGF1
+  resolution_angstrom: 2.596
+  citation:
+    title: Signature motif-guided identification of receptors for peptide hormones essential for root
+      meristem growth
+    journal: Cell Res.
+    year: 2016
+    doi: ''
+  reference_text: Song et al. (2016), Cell Research 26:674-685
+  known_doi: 10.1038/cr.2016.62
+  rationale: Binary LRR-RK Subfamily XI complex defining the canonical RxGG sTyr-recognition pocket (Arg-195
+    + Phe-173) used in MIRA draft Figure 2E to predict the PSYR sTyr pocket.
+  caveat: RCSB entry 5HYX was crystallized with phosphotyrosine (PTR:2) + 4-hydroxyproline (HZP:10) as
+    a stable sulfate mimic on the 13-aa RGF1 peptide (DYSNPGHHPPRHN). We benchmark with native sulfotyrosine
+    (TYS:2;HYP:10) and compute backbone/pocket RMSD against 5HYX.
+  cif_path: data/pdb_refs/5HYX.cif
+  cif_url: https://files.rcsb.org/download/5HYX.cif
+  entry_url: https://data.rcsb.org/rest/v1/core/entry/5HYX
+  receptor_chain: B
+  receptor_description: Probable LRR receptor-like serine/threonine-protein kinase At4g26540
+  receptor_uniprot:
+  - C0LGR3
+  receptor_length: 633
+  receptor_sequence: CNWTGVKCNRRGEVSEIQLKEKQLQGSLPVTSLRSLKSLTSLTLSSLQLTGVIPKEIGDFTELELLDLSDNSLSGDIPVEIFRLKKLKTLSLNTNNLEGHIPMEIGNLSGLVELMLFDNKLSGEIPRSIGELKNLQVLRAGGNKNLRGELPWEIGNCENLVMLGLAETSLSGKLPASIGNLKRVQTIAIYTSLLSGPIPDEIGYCTELQNLYLYQNSISGSIPTTIGGLKKLQSLLLWQNNLVGKIPTELGNCPELWLIDFSENLLTGTIPRSFGKLENLQELQLSVNQISGTIPEELTNCTKLTHLEIDNNLITGEIPSLMSNLRSLTMFFAWQNKLTGNIPQSLSQCRELQAIDLSYNSLSGSIPKEIFGLRNLTKLLLLSNDLSGFIPPDIGNCTNLYRLRLNGNRLAGSIPSEIGNLKNLNFVDISENRLVGSIPPAISGCESLEFLDLHTNSLSGSLLGTTLPKSLKFIDFSDNALSSTLPPGIGLLTELTKLNLAKNRLSGEIPREISTCRSLQLLNLGENDFSGEIPDELGQIPSLAISLNLSCNRFVGEIPSRFSDLKNLGVLDVSHNQLTGNLNVLTDLQNLVSLNISYNDFSGDLPNTPFFRRLPLSDLASNRGLYISNAIST
+  peptide_chain: A
+  peptide_description: PTR-SER-ASN-PRO-GLY-HIS-HIS-PRO-HYP-ARG-HIS-ASN
+  peptide_length: 13
+  peptide_sequence: DYSNPGHHPPRHN
+  crystal_peptide_sequence: DYSNPGHHPPRHN
+  crystal_peptide_mods: PTR:2;HZP:10
+  fold_peptide_mods: TYS:2;HYP:10
+  cif_polymer_chains:
+    B:
+      polymer_length: 626
+      nonstd_residues: []
+    A:
+      polymer_length: 13
+      nonstd_residues:
+      - PTR:2

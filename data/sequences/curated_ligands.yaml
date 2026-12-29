@@ -1,0 +1,107 @@
+RaxX:
+  sequence: DYPPPGANPKHDPPPR
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: microbial_mimic
+  source: data/sequences/raw/mature_RaxX.fasta (native RaxB-cleaved core 40-55; Luu et al. 2019 PNAS 10.1073/pnas.1818275116)
+  precursor_start_pos: 40
+  key_residues_mature:
+    sTyr: 2
+    P5_P44: 5
+    A7_A46: 7
+    P9_P48: 9
+    D12_D51: 12
+RaxX_scrambled:
+  sequence: DYPDPPPAKPGRPHNP
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: negative_control
+  source: Deterministic shuffle (seed=2026) of RaxX positions 3-16 preserving D1-Y2(TYS:2) composition
+OsPSY1a_c:
+  original_fasta_id: OsPSY1a/c
+  sequence: DYPAPGANPRHNPKRPPG
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: endogenous_OsPSY
+  source: data/sequences/raw/OsPSYs.fasta (>OsPSY1a/c)
+OsPSY1b:
+  original_fasta_id: OsPSY1b
+  sequence: DYPAPGANPRHNPKSPPG
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: endogenous_OsPSY
+  source: data/sequences/raw/OsPSYs.fasta (>OsPSY1b)
+OsPSY1d:
+  original_fasta_id: OsPSY1d
+  sequence: DYLAPGANPRHNPKRPPG
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: endogenous_OsPSY
+  source: data/sequences/raw/OsPSYs.fasta (>OsPSY1d)
+OsPSY2:
+  original_fasta_id: OsPSY2
+  sequence: DYPGSGPNNRHDPPKGPG
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: endogenous_OsPSY
+  source: data/sequences/raw/OsPSYs.fasta (>OsPSY2)
+OsPSY3:
+  original_fasta_id: OsPSY3
+  sequence: DYPSSGANSRHDPRNPH
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: endogenous_OsPSY
+  source: data/sequences/raw/OsPSYs.fasta (>OsPSY3)
+OsPSY4:
+  original_fasta_id: OsPSY4
+  sequence: DYPGSGANNRHDPKSPGR
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: endogenous_OsPSY
+  source: data/sequences/raw/OsPSYs.fasta (>OsPSY4)
+OsPSY5:
+  original_fasta_id: OsPSY5
+  sequence: DYPGSGANDRHSPWGQER
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: endogenous_OsPSY
+  source: data/sequences/raw/OsPSYs.fasta (>OsPSY5)
+OsPSY6:
+  original_fasta_id: OsPSY6
+  sequence: DYPPSGPNDRHTPKAPGT
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: endogenous_OsPSY
+  source: data/sequences/raw/OsPSYs.fasta (>OsPSY6)
+OsPSY7:
+  original_fasta_id: OsPSY7
+  sequence: DYDYGGPNPRHEPRKKPG
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: endogenous_OsPSY
+  source: data/sequences/raw/OsPSYs.fasta (>OsPSY7)
+OsPSY8:
+  original_fasta_id: OsPSY8
+  sequence: DYGQASANNRHNPHP
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: endogenous_OsPSY
+  source: data/sequences/raw/OsPSYs.fasta (>OsPSY8)
+PSK_4Z63:
+  sequence: YIYTQ
+  mods_sulfated: TYS:1;TYS:3
+  mods_unsulfated: ''
+  category: pdb_control_and_noncognate
+  source: RCSB PDB 4Z63 (Wang et al. 2015 Nature 10.1038/nature14858)
+CIF2_6S6Q:
+  sequence: DYGHSSPKPKLVRPPFKLIPN
+  mods_sulfated: TYS:2
+  mods_unsulfated: ''
+  category: pdb_control
+  source: RCSB PDB 6S6Q (Okuda et al. 2020 PNAS 10.1073/pnas.1911553117)
+RGF1_5HYX:
+  sequence: DYSNPGHHPPRHN
+  mods_sulfated: TYS:2;HYP:10
+  mods_unsulfated: ''
+  category: pdb_control_and_noncognate
+  source: RCSB PDB 5HYX / native mature RGF1 (Song et al. 2016 Cell Res 10.1038/cr.2016.62)

@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+dist/
+build/
+
+# Large prediction outputs synced from Google Drive (keep manifests, scripts, and summary reports in git)
+results/raw_predictions/
+*.a3m
+*.zip
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
