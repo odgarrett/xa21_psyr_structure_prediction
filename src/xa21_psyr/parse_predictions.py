@@ -64,6 +64,57 @@ def verify_tys_in_structure(cif_path: Path, expected_positions: list[int] | None
     }
 
 
+def _compute_ipsae_from_pae_arrays(
+    pae: np.ndarray,
+    idx0: np.ndarray,
+    idx1: np.ndarray,
+    pae_cutoff: float = 10.0,
+) -> dict[str, float]:
+    """Compute Dunbrack (2025) residue-level ipSAE (d0res and d0chn) from a residue×residue PAE matrix."""
+    def _dir_ipsae_d0res(src: np.ndarray, dst: np.ndarray) -> float:
+        sub = pae[np.ix_(src, dst)]
+        best = 0.0
+        for row in sub:
+            valid = row[row < pae_cutoff]
+            n = len(valid)
+            if n == 0:
+                continue
+            d0 = 1.0 if n < 27 else max(1.0, 1.24 * ((n - 15) ** (1.0 / 3.0)) - 1.8)
+            val = float(np.mean(1.0 / (1.0 + (valid / d0) ** 2)))
+            if val > best:
+                best = val
+        return best
+
+    l_pair = len(idx0) + len(idx1)
+    d0_chn = 1.0 if l_pair < 27 else max(1.0, 1.24 * ((l_pair - 15) ** (1.0 / 3.0)) - 1.8)
+
+    def _dir_ipsae_d0chn(src: np.ndarray, dst: np.ndarray) -> float:
+        sub = pae[np.ix_(src, dst)]
+        best = 0.0
+        for row in sub:
+            valid = row[row < pae_cutoff]
+            if len(valid) == 0:
+                continue
+            val = float(np.mean(1.0 / (1.0 + (valid / d0_chn) ** 2)))
+            if val > best:
+                best = val
+        return best
+
+    a2b = _dir_ipsae_d0res(idx0, idx1)
+    b2a = _dir_ipsae_d0res(idx1, idx0)
+    a2b_chn = _dir_ipsae_d0chn(idx0, idx1)
+    b2a_chn = _dir_ipsae_d0chn(idx1, idx0)
+
+    return {
+        "ipSAE": round(max(a2b, b2a), 5),
+        "ipSAE_a2b": round(a2b, 5),
+        "ipSAE_b2a": round(b2a, 5),
+        "ipSAE_d0chn": round(max(a2b_chn, b2a_chn), 5),
+        "min_pae_a2b": round(float(pae[np.ix_(idx0, idx1)].min()), 4),
+        "min_pae_b2a": round(float(pae[np.ix_(idx1, idx0)].min()), 4),
+    }
+
+
 def compute_ipsae_from_full_data(
     cif_path: Path,
     full_data_path: Path,
@@ -109,52 +160,36 @@ def compute_ipsae_from_full_data(
     if len(chain_toks) < 2:
         raise ValueError(f"Expected >=2 chains in {cif_path}, found {len(chain_toks)}")
 
-    # Order chains longest (receptor) -> shortest (peptide)
     ordered = sorted(chain_toks.items(), key=lambda kv: len(kv[1]), reverse=True)
     idx0, idx1 = ordered[0][1], ordered[-1][1]
+    return _compute_ipsae_from_pae_arrays(pae, idx0, idx1, pae_cutoff=pae_cutoff)
 
-    def _dir_ipsae_d0res(src: np.ndarray, dst: np.ndarray) -> float:
-        sub = pae[np.ix_(src, dst)]
-        best = 0.0
-        for row in sub:
-            valid = row[row < pae_cutoff]
-            n = len(valid)
-            if n == 0:
-                continue
-            d0 = 1.0 if n < 27 else max(1.0, 1.24 * ((n - 15) ** (1.0 / 3.0)) - 1.8)
-            val = float(np.mean(1.0 / (1.0 + (valid / d0) ** 2)))
-            if val > best:
-                best = val
-        return best
 
-    l_pair = len(idx0) + len(idx1)
-    d0_chn = 1.0 if l_pair < 27 else max(1.0, 1.24 * ((l_pair - 15) ** (1.0 / 3.0)) - 1.8)
+def compute_ipsae_from_boltz2_npz(
+    cif_path: Path,
+    pae_npz_path: Path,
+    pae_cutoff: float = 10.0,
+) -> dict[str, float]:
+    """Compute Dunbrack (2025) residue-level ipSAE (d0res and d0chn) directly from
+    Boltz-2 `pae_<job>_model_*.npz` + `<job>_model_*.cif`."""
+    st = gemmi.read_structure(str(cif_path))
+    npz = np.load(pae_npz_path)
+    pae = np.asarray(npz["pae"], dtype=float)
 
-    def _dir_ipsae_d0chn(src: np.ndarray, dst: np.ndarray) -> float:
-        sub = pae[np.ix_(src, dst)]
-        best = 0.0
-        for row in sub:
-            valid = row[row < pae_cutoff]
-            if len(valid) == 0:
-                continue
-            val = float(np.mean(1.0 / (1.0 + (valid / d0_chn) ** 2)))
-            if val > best:
-                best = val
-        return best
-
-    a2b = _dir_ipsae_d0res(idx0, idx1)
-    b2a = _dir_ipsae_d0res(idx1, idx0)
-    a2b_chn = _dir_ipsae_d0chn(idx0, idx1)
-    b2a_chn = _dir_ipsae_d0chn(idx1, idx0)
-
-    return {
-        "ipSAE": round(max(a2b, b2a), 5),
-        "ipSAE_a2b": round(a2b, 5),
-        "ipSAE_b2a": round(b2a, 5),
-        "ipSAE_d0chn": round(max(a2b_chn, b2a_chn), 5),
-        "min_pae_a2b": round(float(pae[np.ix_(idx0, idx1)].min()), 4),
-        "min_pae_b2a": round(float(pae[np.ix_(idx1, idx0)].min()), 4),
-    }
+    chain_ranges: list[tuple[str, np.ndarray]] = []
+    offset = 0
+    for ch in st[0]:
+        n_res = len([r for r in ch.get_polymer()])
+        if n_res == 0:
+            n_res = len(ch)
+        if n_res > 0:
+            chain_ranges.append((ch.name, np.arange(offset, offset + n_res, dtype=int)))
+            offset += n_res
+    if len(chain_ranges) < 2 or offset != pae.shape[0]:
+        raise ValueError(f"Boltz-2 PAE shape {pae.shape} != residue count {offset} in {cif_path}")
+    ordered = sorted(chain_ranges, key=lambda kv: len(kv[1]), reverse=True)
+    idx0, idx1 = ordered[0][1], ordered[-1][1]
+    return _compute_ipsae_from_pae_arrays(pae, idx0, idx1, pae_cutoff=pae_cutoff)
 
 
 def _find_col(df: pd.DataFrame, candidates: list[str]) -> str | None:
@@ -215,9 +250,65 @@ def _load_protenix_like_full_data(engine_dir: Path, engine: str, existing_jobs: 
     return pd.DataFrame(rows)
 
 
+def _load_boltz2_npz_scores(engine_dir: Path, engine: str, existing_jobs: set[str]) -> pd.DataFrame:
+    """Direct loader computing exact Dunbrack ipSAE from Boltz-2 `pae_<job>_model_*.npz` +
+    `confidence_<job>_model_*.json` + `<job>_model_*.cif` (avoids ipsae-batch collapsing multi-job
+    Boltz-2 directories into a single `boltz_results_inputs_precomp` entry)."""
+    rows: list[dict[str, Any]] = []
+    for npz_path in sorted(engine_dir.rglob("pae_*_model_*.npz")):
+        m = re.match(r"^pae_(.*)_model_(\d+)\.npz$", npz_path.name)
+        if not m:
+            continue
+        jobname, model_idx = m.group(1), m.group(2)
+        if jobname in existing_jobs:
+            continue
+        cif_path = npz_path.with_name(f"{jobname}_model_{model_idx}.cif")
+        if not cif_path.exists():
+            continue
+        try:
+            ip = compute_ipsae_from_boltz2_npz(cif_path, npz_path)
+        except Exception:
+            continue
+        conf_path = npz_path.with_name(f"confidence_{jobname}_model_{model_idx}.json")
+        iptm = float("nan")
+        ptm = float("nan")
+        conf_score = float("nan")
+        if conf_path.exists():
+            try:
+                conf = json.loads(conf_path.read_text(encoding="utf-8"))
+                iptm = float(conf.get("iptm", float("nan")))
+                ptm = float(conf.get("ptm", float("nan")))
+                conf_score = float(conf.get("confidence_score", float("nan")))
+            except Exception:
+                pass
+        rows.append(
+            {
+                "engine": engine,
+                "jobname": jobname,
+                "model_id": f"model_{model_idx}",
+                "ipSAE": ip["ipSAE"],
+                "ipSAE_a2b": ip["ipSAE_a2b"],
+                "ipSAE_b2a": ip["ipSAE_b2a"],
+                "ipSAE_d0chn": ip["ipSAE_d0chn"],
+                "min_pae_a2b": ip["min_pae_a2b"],
+                "min_pae_b2a": ip["min_pae_b2a"],
+                "ipTM": iptm,
+                "pTM": ptm,
+                "confidence_score": conf_score,
+                "pDockQ2": float("nan"),
+                "LIS": float("nan"),
+                "source_csv": str(npz_path),
+            }
+        )
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows)
+
+
 def load_ipsae_tables(engine_dir: Path, engine_name: str | None = None) -> pd.DataFrame:
     """Recursively locate and standardize ipSAE_batch summary CSVs inside an engine output directory,
-    with automatic direct CA-token ipSAE computation from OpenDDE/Protenix full_data JSONs when needed."""
+    with automatic direct Dunbrack ipSAE computation from Boltz-2 `.npz` and OpenDDE/Protenix
+    `full_data` JSONs whenever per-job CSV entries are missing."""
     engine = engine_name or infer_engine_name(engine_dir)
     csv_files = [
         p
@@ -237,13 +328,15 @@ def load_ipsae_tables(engine_dir: Path, engine_name: str | None = None) -> pd.Da
         ipsae_col = _find_col(df, ["ipSAE", "ipsae", "ipsae_max", "ipsae_d0res"])
         if ipsae_col is None:
             continue
+        if "type" in df.columns and (df["type"].astype(str).str.lower() == "max").any():
+            df = df[df["type"].astype(str).str.lower() == "max"].copy()
         job_col = _find_col(df, ["jobname", "job", "complex", "target", "name", "model_name", "file"])
         iptm_col = _find_col(df, ["ipTM", "iptm", "iptm_af", "iptm_d0chn"])
         pdockq2_col = _find_col(df, ["pDockQ2", "pdockq2"])
         lis_col = _find_col(df, ["LIS", "lis"])
         model_col = _find_col(df, ["model", "sample", "seed", "rank", "structure"])
 
-        out = pd.DataFrame()
+        out = pd.DataFrame(index=df.index)
         out["engine"] = engine
         out["jobname"] = df[job_col].astype(str) if job_col else cp.parent.name
         out["model_id"] = df[model_col].astype(str) if model_col else [f"m{i}" for i in range(len(df))]
@@ -252,7 +345,10 @@ def load_ipsae_tables(engine_dir: Path, engine_name: str | None = None) -> pd.Da
         out["pDockQ2"] = pd.to_numeric(df[pdockq2_col], errors="coerce") if pdockq2_col else float("nan")
         out["LIS"] = pd.to_numeric(df[lis_col], errors="coerce") if lis_col else float("nan")
         out["source_csv"] = str(cp)
-        frames.append(out)
+        # Drop collapsed Boltz-2 batch directory placeholders so per-job .npz loader scores every job cleanly
+        out = out[~out["jobname"].str.startswith("boltz_results_inputs_")]
+        if not out.empty:
+            frames.append(out)
 
     existing_jobs: set[str] = set()
     if frames:
@@ -262,6 +358,11 @@ def load_ipsae_tables(engine_dir: Path, engine_name: str | None = None) -> pd.Da
         )
         existing_jobs = set(csv_combined["jobname"].unique())
         frames = [csv_combined]
+
+    b2_df = _load_boltz2_npz_scores(engine_dir, engine, existing_jobs)
+    if not b2_df.empty:
+        frames.append(b2_df)
+        existing_jobs.update(b2_df["jobname"].unique())
 
     fallback_df = _load_protenix_like_full_data(engine_dir, engine, existing_jobs)
     if not fallback_df.empty:

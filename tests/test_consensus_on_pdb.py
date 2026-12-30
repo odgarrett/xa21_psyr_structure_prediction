@@ -200,3 +200,32 @@ def test_full_data_ca_token_ipsae_fallback(tmp_path: Path) -> None:
     assert df.loc[0, "ipSAE"] > 0.85
     assert df.loc[0, "ipSAE_d0chn"] > 0.90
 
+
+def test_boltz2_npz_ipsae_loader(tmp_path: Path) -> None:
+    """Verify load_ipsae_tables computes exact ipSAE directly from Boltz-2 pae_*.npz + confidence_*.json."""
+    import json
+    import shutil
+    import gemmi
+    import numpy as np
+    from xa21_psyr.parse_predictions import load_ipsae_tables
+
+    eng_dir = tmp_path / "Boltz2_Results" / "calib_4Z63_AtPSKR1_PSK_sY"
+    eng_dir.mkdir(parents=True)
+    cif_dst = eng_dir / "calib_4Z63_AtPSKR1_PSK_sY_model_0.cif"
+    shutil.copy2(PDB_DIR / "4Z63.cif", cif_dst)
+    st = gemmi.read_structure(str(cif_dst))
+    n_res = sum(len(list(ch.get_polymer())) for ch in st[0])
+    np.savez(eng_dir / "pae_calib_4Z63_AtPSKR1_PSK_sY_model_0.npz", pae=np.full((n_res, n_res), 1.5, dtype=float))
+    (eng_dir / "confidence_calib_4Z63_AtPSKR1_PSK_sY_model_0.json").write_text(
+        json.dumps({"iptm": 0.97, "ptm": 0.91, "confidence_score": 0.94}),
+        encoding="utf-8",
+    )
+
+    df = load_ipsae_tables(tmp_path / "Boltz2_Results", engine_name="boltz2")
+    assert len(df) == 1
+    assert df.loc[0, "engine"] == "boltz2"
+    assert df.loc[0, "jobname"] == "calib_4Z63_AtPSKR1_PSK_sY"
+    assert df.loc[0, "ipTM"] == 0.97
+    assert df.loc[0, "ipSAE"] > 0.90
+
+
