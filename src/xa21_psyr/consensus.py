@@ -289,9 +289,23 @@ def calibrate_engines(
     meta_df: pd.DataFrame,
     capri_lrmsd_cutoff: float = 5.0,
 ) -> pd.DataFrame:
-    """Empirically calibrate per-engine ipSAE operating points (tau_pos, tau_neg) from Module 1
-    PDB positive controls vs. negative controls (Dunbrack 2025; CAPRI medium L-RMSD <= 5.0 A)."""
-    merged = scores_df.merge(meta_df[["jobname", "group", "expected_role", "pdb_ref"]], on="jobname", how="left")
+    """Empirically calibrate per-engine ipSAE operating points (Dunbrack 2025; CAPRI L-RMSD <= 5.0 A).
+
+    Explicitly separates control evidence tiers rather than pooling unvalidated decoys or
+    known weak binders into `tau_neg`:
+      - `tau_pos`: min ipSAE across CAPRI-passing literature PDB positives (4Z63, 6S6Q, 5HYX).
+      - `tau_neg_lit`: max ipSAE across literature-proven non-binders (XA21 + OsPSY1a_sY;
+        Luu et al. 2019 PNAS Fig. 2).
+      - `tau_neg`: max ipSAE across literature-proven non-binders + inferred orthogonal-family
+        negatives (PSK_sY on OsPSYR1/XA21; Subfamily X island-domain ligand). Excludes
+        `core_unsulfated` (unsulfated RaxX binds XA21_ECD at Kd ~200 nM) and untested D-sY
+        motif-stress decoys (`RaxX_scrambled_sY`, `RGF1_sY`).
+      - `tau_decoy_motif_stress`: max ipSAE across untested D-sY motif-stress decoys, tracked
+        separately as a cross-engine specificity diagnostic.
+      - `mean_delta_sulfation`: mean paired `ipSAE(sY) - ipSAE(unsulf)` across cognate pairs.
+    """
+    keep_cols = [c for c in ("jobname", "group", "expected_role", "control_evidence", "receptor", "ligand", "sulfated", "pdb_ref") if c in meta_df.columns]
+    merged = scores_df.merge(meta_df[keep_cols], on="jobname", how="left")
     if not pdb_rmsd_df.empty:
         merged = merged.merge(pdb_rmsd_df[["engine", "jobname", "ligand_ca_rmsd"]], on=["engine", "jobname"], how="left")
     else:
@@ -300,15 +314,50 @@ def calibrate_engines(
     # Best (top-ranked) score per (engine, jobname)
     best = merged.sort_values("ipSAE", ascending=False).groupby(["engine", "jobname"], as_index=False).first()
 
+    has_ev = "control_evidence" in best.columns and best["control_evidence"].notna().any()
+
     rows: list[dict[str, Any]] = []
     for eng, grp in best.groupby("engine"):
         pos_all = grp[grp["group"] == "pdb_calibration"]
         pos_valid = pos_all[(pos_all["ligand_ca_rmsd"].isna()) | (pos_all["ligand_ca_rmsd"] <= capri_lrmsd_cutoff)]
-        neg = grp[grp["group"].isin(["negative_control", "core_unsulfated"])]
+
+        if has_ev:
+            neg_lit = grp[grp["control_evidence"] == "literature_negative_nonbinder"]
+            neg_base = grp[
+                grp["control_evidence"].isin(
+                    ["literature_negative_nonbinder", "inferred_negative_orthogonal_family"]
+                )
+            ]
+            decoys = grp[grp["control_evidence"] == "inferred_decoy_motif_stress"]
+        else:
+            neg_lit = grp[grp["jobname"] == "core_XA21_OsPSY1a_sY"]
+            neg_base = grp[
+                (grp["jobname"] == "core_XA21_OsPSY1a_sY")
+                | (grp["jobname"].str.contains("_PSK_", na=False) & (grp["group"] == "negative_control"))
+            ]
+            decoys = grp[
+                (grp["group"] == "negative_control") & (~grp["jobname"].str.contains("_PSK_", na=False))
+            ]
+
+        # Paired sulfation shift: ipSAE(sY) - ipSAE(unsulf) for cognate receptor x ligand pairs
+        deltas: list[float] = []
+        if "receptor" in grp.columns and "ligand" in grp.columns and "sulfated" in grp.columns:
+            core_sub = grp[grp["group"].isin(["core_sulfated", "core_unsulfated"])]
+            for (rec, lig), pair in core_sub.groupby(["receptor", "ligand"]):
+                if rec == "XA21_ECD" and lig == "OsPSY1a_c":
+                    continue  # proven non-binder pair
+                sy = pair[pair["sulfated"] == True]["ipSAE"]  # noqa: E712
+                un = pair[pair["sulfated"] == False]["ipSAE"]  # noqa: E712
+                if not sy.empty and not un.empty:
+                    deltas.append(float(sy.iloc[0]) - float(un.iloc[0]))
 
         tau_pos = float(pos_valid["ipSAE"].min()) if not pos_valid.empty else float("nan")
-        tau_neg = float(neg["ipSAE"].max()) if not neg.empty else float("nan")
+        tau_neg_lit = float(neg_lit["ipSAE"].max()) if not neg_lit.empty else float("nan")
+        tau_neg = float(neg_base["ipSAE"].max()) if not neg_base.empty else float("nan")
+        tau_decoy = float(decoys["ipSAE"].max()) if not decoys.empty else float("nan")
+        mean_delta_sy = float(np.mean(deltas)) if deltas else float("nan")
         mean_pdb_rmsd = float(pos_all["ligand_ca_rmsd"].mean()) if pos_all["ligand_ca_rmsd"].notna().any() else float("nan")
+
         calibrated = bool(
             np.isfinite(tau_pos)
             and (not np.isfinite(tau_neg) or tau_pos > tau_neg)
@@ -321,7 +370,10 @@ def calibrate_engines(
                 "n_pdb_pos_capri_pass": int(len(pos_valid)),
                 "mean_pdb_lrmsd": round(mean_pdb_rmsd, 3) if np.isfinite(mean_pdb_rmsd) else float("nan"),
                 "tau_pos": round(tau_pos, 4) if np.isfinite(tau_pos) else float("nan"),
+                "tau_neg_lit": round(tau_neg_lit, 4) if np.isfinite(tau_neg_lit) else float("nan"),
                 "tau_neg": round(tau_neg, 4) if np.isfinite(tau_neg) else float("nan"),
+                "tau_decoy_motif_stress": round(tau_decoy, 4) if np.isfinite(tau_decoy) else float("nan"),
+                "mean_delta_sulfation": round(mean_delta_sy, 4) if np.isfinite(mean_delta_sy) else float("nan"),
                 "separation_margin": round(tau_pos - tau_neg, 4) if (np.isfinite(tau_pos) and np.isfinite(tau_neg)) else float("nan"),
                 "engine_calibrated": calibrated,
             }

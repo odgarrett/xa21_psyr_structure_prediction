@@ -35,6 +35,7 @@ def _make_pair_job(
     lig_mods: str,
     group: str,
     expected_role: str,
+    control_evidence: str,
     pdb_ref: str = "",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     row = {
@@ -54,6 +55,7 @@ def _make_pair_job(
         "jobname": jobname,
         "group": group,
         "expected_role": expected_role,
+        "control_evidence": control_evidence,
         "receptor": rec_name,
         "ligand": lig_name,
         "ligand_mods": lig_mods,
@@ -72,7 +74,7 @@ def main() -> None:
     expansion_rows: list[dict[str, Any]] = []
     meta_rows: list[dict[str, Any]] = []
 
-    # 1. Experimental PDB binary calibration controls (3 jobs)
+    # 1. Experimental PDB binary calibration controls (3 jobs; literature-backed crystal structures)
     pdb_job_specs = [
         ("4Z63", "calib_4Z63_AtPSKR1_PSK_sY", "AtPSKR1_4Z63_ECD", "PSK_4Z63"),
         ("6S6Q", "calib_6S6Q_AtGSO1_CIF2_sY", "AtGSO1_6S6Q_ECD", "CIF2_6S6Q"),
@@ -89,6 +91,7 @@ def main() -> None:
             lig_mods=pc["fold_peptide_mods"],
             group="pdb_calibration",
             expected_role="positive_control",
+            control_evidence="literature_positive_pdb",
             pdb_ref=pid,
         )
         core_and_control_rows.append(row)
@@ -110,16 +113,30 @@ def main() -> None:
             lmods = ligands[lkey]["mods_sulfated"] if sulfated else ""
             suffix = "sY" if sulfated else "unsulf"
             jobname = f"core_{rshort}_{llabel}_{suffix}"
-            # Note expected biological role (used for diagnostics, not hardcoded truth)
             if not sulfated:
-                role = "negative_unsulfated"
                 grp = "core_unsulfated"
+                if rshort == "XA21" and llabel == "RaxX":
+                    # Luu et al. 2019 PNAS Fig. 2: nonsulfated RaxX binds XA21_ECD at Kd ~200 nM (12.5x weaker than sY)
+                    role = "weak_binder_unsulfated"
+                    evidence = "literature_weak_binder_unsulfated"
+                else:
+                    role = "reduced_affinity_unsulfated"
+                    evidence = "inferred_reduced_affinity_unsulfated"
             elif rshort == "XA21" and llabel == "OsPSY1a":
+                # Luu et al. 2019 PNAS Fig. 2 & Pruitt et al. 2017 New Phytol: sulfated PSY1 fails to bind XA21_ECD
                 role = "expected_nonbinder_selectivity"
                 grp = "core_sulfated"
-            else:
+                evidence = "literature_negative_nonbinder"
+            elif rshort == "XA21" and llabel == "RaxX":
+                # Luu et al. 2019 PNAS Fig. 2: RaxX-sY binds XA21_ECD directly (Kd ~16 nM)
                 role = "expected_binder"
                 grp = "core_sulfated"
+                evidence = "literature_positive_binding"
+            else:
+                # Rice OsPSYR1/2 binding inferred from Arabidopsis AtPSYR1/2/3 orthologs (Ogawa-Ohnishi et al. 2022 Science)
+                role = "expected_binder"
+                grp = "core_sulfated"
+                evidence = "inferred_ortholog_binder"
             row, meta = _make_pair_job(
                 jobname=jobname,
                 rec_name=rkey,
@@ -129,21 +146,22 @@ def main() -> None:
                 lig_mods=lmods,
                 group=grp,
                 expected_role=role,
+                control_evidence=evidence,
             )
             core_and_control_rows.append(row)
             meta_rows.append(meta)
 
-    # 3. Negative controls: non-cognate sulfated peptides & scrambled RaxX (6 jobs)
+    # 3. Non-cognate & decoy controls (6 jobs; explicitly distinguish orthogonal-family vs. untested D-sY decoys)
     neg_receptors = ["OsPSYR1_ECD", "XA21_ECD"]
     neg_ligands = [
-        ("RaxX_scrambled", "RaxXscram"),
-        ("PSK_4Z63", "PSK"),
-        ("RGF1_5HYX", "RGF1"),
+        ("RaxX_scrambled", "RaxXscram", "inferred_decoy_motif_stress"),
+        ("PSK_4Z63", "PSK", "inferred_negative_orthogonal_family"),
+        ("RGF1_5HYX", "RGF1", "inferred_decoy_motif_stress"),
     ]
     for rkey in neg_receptors:
         rshort = rkey.replace("_ECD", "")
         rseq = receptors[rkey]["ecd_sequence"]
-        for lkey, llabel in neg_ligands:
+        for lkey, llabel, evidence in neg_ligands:
             lseq = ligands[lkey]["sequence"]
             lmods = ligands[lkey]["mods_sulfated"]
             jobname = f"neg_{rshort}_{llabel}_sY"
@@ -156,6 +174,7 @@ def main() -> None:
                 lig_mods=lmods,
                 group="negative_control",
                 expected_role="negative_control",
+                control_evidence=evidence,
             )
             core_and_control_rows.append(row)
             meta_rows.append(meta)
@@ -185,6 +204,7 @@ def main() -> None:
                 lig_mods=ligands[lkey]["mods_sulfated"],
                 group="ospsy_expansion",
                 expected_role="test_pair",
+                control_evidence="untested_hypothesis",
             )
             expansion_rows.append(row)
             meta_rows.append(meta)
@@ -200,6 +220,7 @@ def main() -> None:
             lig_mods=ligands[lkey]["mods_sulfated"],
             group="ospsy_expansion",
             expected_role="expected_nonbinder_selectivity",
+            control_evidence="inferred_nonbinder_selectivity",
         )
         expansion_rows.append(row)
         meta_rows.append(meta)
@@ -234,6 +255,7 @@ def main() -> None:
         "jobname",
         "group",
         "expected_role",
+        "control_evidence",
         "receptor",
         "ligand",
         "ligand_mods",

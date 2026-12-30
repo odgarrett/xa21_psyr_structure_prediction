@@ -95,12 +95,19 @@ def test_calibration_tier_classification_and_plotting_smoke(tmp_path: Path) -> N
     for eng, shift in [("boltz2", 0.05), ("openfold3", 0.0), ("protenix", 0.02), ("intellifold", -0.02), ("opendde", 0.04)]:
         for _, m in meta_df.iterrows():
             j = m["jobname"]
+            ev = str(m.get("control_evidence", ""))
             if m["group"] == "pdb_calibration":
                 score = min(0.95, 0.78 + shift)
                 pdb_rmsd_rows.append({"engine": eng, "jobname": j, "ligand_ca_rmsd": 1.4})
-            elif m["group"] in ("negative_control", "core_unsulfated"):
+            elif ev in ("literature_negative_nonbinder", "inferred_negative_orthogonal_family"):
                 score = max(0.05, 0.25 + shift)
-            elif "OsPSYR1" in j:
+            elif ev == "inferred_decoy_motif_stress":
+                # Simulate Boltz-2-like high decoy score; must NOT falsely disqualify engine
+                score = min(0.95, 0.72 + shift)
+            elif m["group"] == "core_unsulfated":
+                # Simulate known weak binder (e.g., XA21+RaxX unsulfated Kd ~200 nM)
+                score = min(0.95, 0.65 + shift)
+            elif "OsPSYR" in j or j == "core_XA21_RaxX_sY":
                 score = min(0.95, 0.84 + shift)
             else:
                 score = 0.35
@@ -112,6 +119,9 @@ def test_calibration_tier_classification_and_plotting_smoke(tmp_path: Path) -> N
     assert len(calib_df) == 5
     assert calib_df["engine_calibrated"].all()
     assert (calib_df["separation_margin"] > 0.4).all()
+    assert (calib_df["tau_neg_lit"] <= calib_df["tau_neg"]).all()
+    assert (calib_df["tau_decoy_motif_stress"] > 0.65).all()
+    assert (calib_df["mean_delta_sulfation"] > 0.0).all()
 
     assert classify_consensus_tier(5, 5, 5, 1.2, 0.9, True).startswith("Tier 1")
     assert classify_consensus_tier(5, 1, 4, 3.8, 1.5, True).startswith("Tier 2")

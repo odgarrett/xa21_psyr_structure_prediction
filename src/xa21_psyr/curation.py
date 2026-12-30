@@ -241,8 +241,7 @@ def write_provenance_report(
         "This avoids the 5-aa cleaved leader stub (`HVGGG`) present in synthetic `RaxX21` (`HVGGGDYPPPGANPKHDPPPR`). "
         "*(Caveat noted verbatim in Luu et al. 2019: the exact native C-terminal boundary beyond Arg55 has not yet been confirmed by MS.)*",
         "- **Sulfation PTM**: Native `TYS:2` (PDB CCD `TYS`, O-sulfotyrosine at position 2 of every `DY...` mature peptide).",
-        "- **Negative Controls**: Unmodified `Tyr` counterparts (`RaxX_unsulf`, `OsPSY1a_unsulf`), deterministic scrambled `RaxX` "
-        "(preserving composition and `D1–Y2(TYS)` vs. fully scrambled), plus non-cognate plant sulfated peptides (`PSK` from `4Z63`, `RGF1` from `5HYX`).",
+        "- **Non-Cognate, Decoy & Sulfation-Shift Controls**: Explicitly stratified by experimental evidence in Section 5 below — distinguishing literature-proven non-binders (`XA21 + OsPSY1a_sY`), literature-proven weak binders (`XA21 + RaxX_unsulf`), inferred orthogonal-family negatives (`PSK`), and untested `D-sY` motif-stress decoys (`RaxX_scrambled`, `RGF1`).",
         "",
         "| Ligand ID | Length | Sequence | Native PTM(s) | Source |",
         "|---|---|---|---|---|",
@@ -281,6 +280,28 @@ def write_provenance_report(
         if pc.get("caveat"):
             lines.append(f"- **Important Provenance Caveat**: {pc['caveat']}")
         lines.append("")
+
+    lines.extend([
+        "---",
+        "",
+        "## 5. Evidence Classification of Controls (Literature-Backed vs. Inferred / Untested)",
+        "",
+        "To prevent over-interpreting computational decoys or treating known weak binders as zero-binding negatives,",
+        "`data/manifests/module1_job_metadata.csv` and `calibrate_engines()` (`src/xa21_psyr/consensus.py`) explicitly",
+        "separate every control by its experimental evidence basis:",
+        "",
+        "| Control Category (`control_evidence`) | Jobs | Evidence Basis & Primary Citations | How Used in `calibrate_engines()` |",
+        "|---|---|---|---|",
+        "| **Literature-backed positive (PDB crystal)** (`literature_positive_pdb`) | `calib_4Z63_AtPSKR1_PSK_sY`, `calib_6S6Q_AtGSO1_CIF2_sY`, `calib_5HYX_AtRGI3_RGF1_sY` | Experimentally solved binary plant LRR-RK–sulfopeptide crystal complexes: Wang et al. (2015, *Nature* `10.1038/nature14858`), Okuda et al. (2020, *PNAS* `10.1073/pnas.1911553117`), Song et al. (2016, *Cell Res.* `10.1038/cr.2016.62`). | Defines **`tau_pos`** (minimum `ipSAE` across CAPRI-passing structures with `L-RMSD <= 5.0 Å`). |",
+        "| **Literature-backed positive (direct binding)** (`literature_positive_binding`) | `core_XA21_RaxX_sY` | Direct binding of sulfated RaxX to `XA21_ECD` measured at **`Kd ≈ 16 nM`** (Luu et al. 2019, *PNAS* `10.1073/pnas.1818275116`, Fig. 2; Pruitt et al. 2015 *Sci. Adv.*). | Core biological target (not used to fit `tau_pos`). |",
+        "| **Inferred positive (ortholog)** (`inferred_ortholog_binder`) | `core_OsPSYR1/2_RaxX_sY`, `core_OsPSYR1/2_OsPSY1a_sY` | Inferred from *Arabidopsis* `AtPSYR1/2/3` photoaffinity labeling & competitive binding with PSY peptides and RaxX16/21 (Ogawa-Ohnishi et al. 2022, *Science* `10.1126/science.abq5735`, Fig. 1C–E); direct rice `OsPSYR1/2` MST binding is planned in Goal 1A. | Core biological targets (not used to fit `tau_pos`). |",
+        "| **Literature-backed negative (non-binder)** (`literature_negative_nonbinder`) | `core_XA21_OsPSY1a_sY` | **Directly proven non-binder**: synthetic sulfated Arabidopsis and rice PSY1 fail to specifically bind `XA21_ECD` (Luu et al. 2019, *PNAS* Fig. 2) and fail to activate XA21 immunity (Pruitt et al. 2017, *New Phytol.* `10.1111/nph.14609`). | Defines **`tau_neg_lit`** and contributes to **`tau_neg`**. |",
+        "| **Inferred negative (orthogonal family)** (`inferred_negative_orthogonal_family`) | `neg_OsPSYR1_PSK_sY`, `neg_XA21_PSK_sY` | **Inferred** (not directly binding-tested against `OsPSYR1`/`XA21`): 5-aa dual-sTyr `PSK` (`YIYTQ`) is recognized by LRR-RK Subfamily X island-domain receptors (`PSKR1/2`, `4Z63`), structurally unrelated to Subfamily XI (`PSYR`) and XII (`XA21`) concave grooves. | Contributes to **`tau_neg`** alongside `literature_negative_nonbinder`. |",
+        "| **Literature-backed weak binder (unsulfated)** (`literature_weak_binder_unsulfated`) | `core_XA21_RaxX_unsulf` | **Proven *binder*, NOT a non-binder**: Luu et al. (2019, *PNAS* Fig. 2) measured **`Kd ≈ 200 nM`** for nonsulfated `RaxX21` on `XA21_ECD` (12.5-fold weaker than sulfated `RaxX21-sY`). | **Excluded from `tau_neg`**; tracked in **`mean_delta_sulfation`** (`ipSAE(sY) - ipSAE(unsulf)`) and pose-stability diagnostics. |",
+        "| **Inferred reduced-affinity (unsulfated)** (`inferred_reduced_affinity_unsulfated`) | `core_OsPSYR1/2_RaxX/OsPSY1a_unsulf`, `core_XA21_OsPSY1a_unsulf` | Sulfation is required for physiological PSY/RaxX root-growth activity in `tpst-1` (Ogawa-Ohnishi et al. 2022), but weak µM in vitro binding of unsulfated peptide to rice `OsPSYR1/2` has not been ruled out. | **Excluded from `tau_neg`**; tracked in **`mean_delta_sulfation`** and pose-stability diagnostics. |",
+        "| **Untested `D-sY` motif-stress decoys** (`inferred_decoy_motif_stress`) | `neg_OsPSYR1/XA21_RaxXscram_sY`, `neg_OsPSYR1/XA21_RGF1_sY` | **Never directly tested for binding to `OsPSYR1` or `XA21`.** `RGF1` (`DYSNPGHHPPRHN`) shares `D1-sY2`, `P5-G6`, `P9`, `H11` with PSY/RaxX and binds Subfamily XI `RGI3` (`5HYX`) via the same RxG sTyr pocket present in `OsPSYR1`; `RaxX_scrambled` (`DYPDPPPAKPGRPHNP`) preserves `D1-sY2-P3` plus Pro/Gly/Basic composition. | **Excluded from `tau_neg`**; tracked separately in **`tau_decoy_motif_stress`** to flag per-engine over-docking of non-cognate `D-sY` peptides (or surface genuine cross-binding hypotheses for Goal 1A MST). |",
+        "",
+    ])
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(lines), encoding="utf-8")

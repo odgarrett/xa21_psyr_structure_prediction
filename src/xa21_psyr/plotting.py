@@ -28,42 +28,64 @@ def plot_calibration_strip(
     calib_df: pd.DataFrame,
     out_path: Path,
 ) -> None:
-    """Plot per-engine empirical calibration: PDB positive controls vs. negative controls with tau_pos / tau_neg lines."""
-    sub = best_scores_df[best_scores_df["group"].isin(["pdb_calibration", "negative_control", "core_unsulfated"])].copy()
+    """Plot per-engine empirical calibration separating literature-backed positives, proven/orthogonal
+    negatives, untested D-sY motif-stress decoys, and unsulfated affinity-shift controls."""
+    sub = best_scores_df.copy()
+
+    def _plot_cat(r: pd.Series) -> str | None:
+        ev = str(r.get("control_evidence", ""))
+        grp = str(r.get("group", ""))
+        if ev == "literature_positive_pdb" or grp == "pdb_calibration":
+            return "PDB Positive (Lit.)"
+        if ev in ("literature_negative_nonbinder", "inferred_negative_orthogonal_family") or (
+            r.get("jobname") == "core_XA21_OsPSY1a_sY"
+        ):
+            return "Proven / Orthogonal Neg."
+        if ev == "inferred_decoy_motif_stress" or grp == "negative_control":
+            return "Untested D-sY Decoys"
+        if grp == "core_unsulfated":
+            return "Unsulfated (Weak / Shift)"
+        return None
+
+    sub["calib_group"] = sub.apply(_plot_cat, axis=1)
+    sub = sub.dropna(subset=["calib_group"])
     if sub.empty:
         return
 
     engines = sorted(calib_df["engine"].unique())
-    fig, ax = plt.subplots(figsize=(max(6.5, 1.8 * len(engines)), 4.6), dpi=200)
+    fig, ax = plt.subplots(figsize=(max(7.2, 2.1 * len(engines)), 4.8), dpi=200)
     palette = {
-        "pdb_calibration": "#1b9e77",
-        "core_unsulfated": "#7570b3",
-        "negative_control": "#d95f02",
+        "PDB Positive (Lit.)": "#1b9e77",
+        "Proven / Orthogonal Neg.": "#d95f02",
+        "Untested D-sY Decoys": "#e6ab02",
+        "Unsulfated (Weak / Shift)": "#7570b3",
     }
+    hue_order = [k for k in palette if k in set(sub["calib_group"])]
     sns.stripplot(
         data=sub,
         x="engine",
         y="ipSAE",
-        hue="group",
+        hue="calib_group",
         order=engines,
+        hue_order=hue_order,
         palette=palette,
         dodge=True,
-        size=7,
+        size=7.5,
         alpha=0.88,
         ax=ax,
     )
     for idx, eng in enumerate(engines):
         row = calib_df[calib_df["engine"] == eng].iloc[0]
-        if np.isfinite(row["tau_pos"]):
-            ax.hlines(row["tau_pos"], idx - 0.35, idx + 0.35, colors="#1b9e77", linestyles="--", linewidth=1.6)
-        if np.isfinite(row["tau_neg"]):
-            ax.hlines(row["tau_neg"], idx - 0.35, idx + 0.35, colors="#d95f02", linestyles=":", linewidth=1.6)
+        if np.isfinite(row.get("tau_pos", float("nan"))):
+            ax.hlines(row["tau_pos"], idx - 0.38, idx + 0.38, colors="#1b9e77", linestyles="--", linewidth=1.6)
+        if np.isfinite(row.get("tau_neg", float("nan"))):
+            ax.hlines(row["tau_neg"], idx - 0.38, idx + 0.38, colors="#d95f02", linestyles=":", linewidth=1.6)
 
     ax.set_ylim(-0.02, 1.05)
     ax.set_ylabel("Top-ranked ipSAE")
     ax.set_xlabel("Structure Prediction Engine")
-    ax.set_title("Per-Engine Empirical Calibration (PDB Positives vs. Negative Controls)")
-    ax.legend(title="Control Group", frameon=True, loc="lower right", fontsize=8)
+    ax.set_title("Per-Engine Empirical Calibration (Literature-Backed vs. Inferred Controls)")
+    ax.legend(title="Control Category", frameon=True, loc="lower right", fontsize=8)
     sns.despine(ax=ax)
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
