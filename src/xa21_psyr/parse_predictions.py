@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
 
 import gemmi
+import numpy as np
 import pandas as pd
 
 KNOWN_ENGINE_HINTS = {
@@ -62,6 +64,99 @@ def verify_tys_in_structure(cif_path: Path, expected_positions: list[int] | None
     }
 
 
+def compute_ipsae_from_full_data(
+    cif_path: Path,
+    full_data_path: Path,
+    pae_cutoff: float = 10.0,
+) -> dict[str, float]:
+    """Compute Dunbrack (2025) residue-level ipSAE (both d0res and d0chn) directly from
+    OpenDDE/Protenix full_data_sample_*.json + mmCIF.
+
+    Maps each polymer residue—including atom-tokenized modified residues like TYS/PTR/HYP—to its
+    single CA token via `atom_to_token_idx`, avoiding the token/residue mismatch that causes
+    `ipsae-batch --backend protenix` to skip modified-peptide models.
+    """
+    st = gemmi.read_structure(str(cif_path))
+    fd = json.loads(full_data_path.read_text(encoding="utf-8"))
+    pae_key = "token_pair_pae" if "token_pair_pae" in fd else "pae"
+    pae = np.asarray(fd[pae_key], dtype=float)
+    atom_to_tok = np.asarray(fd["atom_to_token_idx"], dtype=int)
+
+    chain_toks: dict[str, np.ndarray] = {}
+    atom_idx = 0
+    for ch in st[0]:
+        toks: list[int] = []
+        for res in ch:
+            ca_tok = None
+            first_tok = None
+            for atom in res:
+                if atom.element.name == "H":
+                    continue
+                if atom_idx < len(atom_to_tok):
+                    t = int(atom_to_tok[atom_idx])
+                    if first_tok is None:
+                        first_tok = t
+                    if atom.name == "CA":
+                        ca_tok = t
+                atom_idx += 1
+            if ca_tok is not None:
+                toks.append(ca_tok)
+            elif first_tok is not None:
+                toks.append(first_tok)
+        if toks:
+            chain_toks[ch.name] = np.asarray(toks, dtype=int)
+
+    if len(chain_toks) < 2:
+        raise ValueError(f"Expected >=2 chains in {cif_path}, found {len(chain_toks)}")
+
+    # Order chains longest (receptor) -> shortest (peptide)
+    ordered = sorted(chain_toks.items(), key=lambda kv: len(kv[1]), reverse=True)
+    idx0, idx1 = ordered[0][1], ordered[-1][1]
+
+    def _dir_ipsae_d0res(src: np.ndarray, dst: np.ndarray) -> float:
+        sub = pae[np.ix_(src, dst)]
+        best = 0.0
+        for row in sub:
+            valid = row[row < pae_cutoff]
+            n = len(valid)
+            if n == 0:
+                continue
+            d0 = 1.0 if n < 27 else max(1.0, 1.24 * ((n - 15) ** (1.0 / 3.0)) - 1.8)
+            val = float(np.mean(1.0 / (1.0 + (valid / d0) ** 2)))
+            if val > best:
+                best = val
+        return best
+
+    l_pair = len(idx0) + len(idx1)
+    d0_chn = 1.0 if l_pair < 27 else max(1.0, 1.24 * ((l_pair - 15) ** (1.0 / 3.0)) - 1.8)
+
+    def _dir_ipsae_d0chn(src: np.ndarray, dst: np.ndarray) -> float:
+        sub = pae[np.ix_(src, dst)]
+        best = 0.0
+        for row in sub:
+            valid = row[row < pae_cutoff]
+            if len(valid) == 0:
+                continue
+            val = float(np.mean(1.0 / (1.0 + (valid / d0_chn) ** 2)))
+            if val > best:
+                best = val
+        return best
+
+    a2b = _dir_ipsae_d0res(idx0, idx1)
+    b2a = _dir_ipsae_d0res(idx1, idx0)
+    a2b_chn = _dir_ipsae_d0chn(idx0, idx1)
+    b2a_chn = _dir_ipsae_d0chn(idx1, idx0)
+
+    return {
+        "ipSAE": round(max(a2b, b2a), 5),
+        "ipSAE_a2b": round(a2b, 5),
+        "ipSAE_b2a": round(b2a, 5),
+        "ipSAE_d0chn": round(max(a2b_chn, b2a_chn), 5),
+        "min_pae_a2b": round(float(pae[np.ix_(idx0, idx1)].min()), 4),
+        "min_pae_b2a": round(float(pae[np.ix_(idx1, idx0)].min()), 4),
+    }
+
+
 def _find_col(df: pd.DataFrame, candidates: list[str]) -> str | None:
     lower_map = {c.lower().strip(): c for c in df.columns}
     for cand in candidates:
@@ -75,8 +170,54 @@ def _find_col(df: pd.DataFrame, candidates: list[str]) -> str | None:
     return None
 
 
+def _load_protenix_like_full_data(engine_dir: Path, engine: str, existing_jobs: set[str]) -> pd.DataFrame:
+    """Fallback loader computing exact CA-token ipSAE directly from OpenDDE/Protenix
+    `*_full_data_sample_*.json` + `.cif` + `*_summary_confidence_sample_*.json` files."""
+    rows: list[dict[str, Any]] = []
+    for fd_path in sorted(engine_dir.rglob("*_full_data_sample_*.json")):
+        m = re.match(r"^(.*)_full_data_sample_(\d+)\.json$", fd_path.name)
+        if not m:
+            continue
+        jobname, sample_idx = m.group(1), m.group(2)
+        if jobname in existing_jobs:
+            continue
+        cif_path = fd_path.with_name(f"{jobname}_sample_{sample_idx}.cif")
+        if not cif_path.exists():
+            continue
+        try:
+            ip = compute_ipsae_from_full_data(cif_path, fd_path)
+        except Exception:
+            continue
+        sc_path = fd_path.with_name(f"{jobname}_summary_confidence_sample_{sample_idx}.json")
+        iptm = float("nan")
+        if sc_path.exists():
+            try:
+                sc = json.loads(sc_path.read_text(encoding="utf-8"))
+                iptm = float(sc.get("iptm", float("nan")))
+            except Exception:
+                pass
+        rows.append(
+            {
+                "engine": engine,
+                "jobname": jobname,
+                "model_id": f"sample_{sample_idx}",
+                "ipSAE": ip["ipSAE"],
+                "ipSAE_d0chn": ip["ipSAE_d0chn"],
+                "min_pae_a2b": ip["min_pae_a2b"],
+                "ipTM": iptm,
+                "pDockQ2": float("nan"),
+                "LIS": float("nan"),
+                "source_csv": str(fd_path),
+            }
+        )
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows)
+
+
 def load_ipsae_tables(engine_dir: Path, engine_name: str | None = None) -> pd.DataFrame:
-    """Recursively locate and standardize ipSAE_batch summary CSVs inside an engine output directory."""
+    """Recursively locate and standardize ipSAE_batch summary CSVs inside an engine output directory,
+    with automatic direct CA-token ipSAE computation from OpenDDE/Protenix full_data JSONs when needed."""
     engine = engine_name or infer_engine_name(engine_dir)
     csv_files = [
         p
@@ -113,14 +254,22 @@ def load_ipsae_tables(engine_dir: Path, engine_name: str | None = None) -> pd.Da
         out["source_csv"] = str(cp)
         frames.append(out)
 
+    existing_jobs: set[str] = set()
+    if frames:
+        csv_combined = pd.concat(frames, ignore_index=True).dropna(subset=["ipSAE"])
+        csv_combined["jobname"] = csv_combined["jobname"].apply(
+            lambda s: re.sub(r"(_model_\d+|_seed_?\d+|_sample_?\d+|\.cif|\.pdb)+$", "", s.strip())
+        )
+        existing_jobs = set(csv_combined["jobname"].unique())
+        frames = [csv_combined]
+
+    fallback_df = _load_protenix_like_full_data(engine_dir, engine, existing_jobs)
+    if not fallback_df.empty:
+        frames.append(fallback_df)
+
     if not frames:
         return pd.DataFrame(columns=["engine", "jobname", "model_id", "ipSAE", "ipTM", "pDockQ2", "LIS", "source_csv"])
-    combined = pd.concat(frames, ignore_index=True).dropna(subset=["ipSAE"])
-    # Normalize jobnames by stripping common model/seed suffixes if job_col held filenames
-    combined["jobname"] = combined["jobname"].apply(
-        lambda s: re.sub(r"(_model_\d+|_seed_?\d+|_sample_?\d+|\.cif|\.pdb)+$", "", s.strip())
-    )
-    return combined
+    return pd.concat(frames, ignore_index=True).dropna(subset=["ipSAE"])
 
 
 def discover_structure_files(engine_dir: Path, known_jobnames: list[str]) -> dict[str, list[Path]]:

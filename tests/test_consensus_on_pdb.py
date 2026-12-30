@@ -142,3 +142,61 @@ def test_calibration_tier_classification_and_plotting_smoke(tmp_path: Path) -> N
     cxc_txt = (tmp_path / "overlay.cxc").read_text(encoding="utf-8")
     assert "matchmaker #2/A to #1/A" in cxc_txt
     assert "show #1/A:173,195 atoms" in cxc_txt
+
+
+def test_pdb_4z63_tys_sulfate_oxygens_detected() -> None:
+    """Verify PDB CCD TYS sulfate oxygens (O1/O2/O3) are detected on experimental 4Z63."""
+    res = extract_interface_contacts(PDB_DIR / "4Z63.cif", rec_chain="A", lig_chain="P")
+    assert len(res["stry_pocket_geometry"]) == 2
+    assert all(g["has_sulfate_or_phosphate_oxygens"] for g in res["stry_pocket_geometry"])
+
+
+def test_full_data_ca_token_ipsae_fallback(tmp_path: Path) -> None:
+    """Verify load_ipsae_tables computes exact CA-token ipSAE directly from full_data_sample JSON
+    when TYS atom-tokenization causes ipsae-batch to emit 0 rows."""
+    import json
+    import shutil
+    import gemmi
+    import numpy as np
+    from xa21_psyr.parse_predictions import load_ipsae_tables
+
+    eng_dir = tmp_path / "OpenDDE_Results" / "calib_4Z63_AtPSKR1_PSK_sY" / "seed_101" / "predictions"
+    eng_dir.mkdir(parents=True)
+    cif_dst = eng_dir / "calib_4Z63_AtPSKR1_PSK_sY_sample_0.cif"
+    shutil.copy2(PDB_DIR / "4Z63.cif", cif_dst)
+
+    # Build a synthetic atom_to_token_idx expanding TYS residues into per-atom tokens
+    st = gemmi.read_structure(str(cif_dst))
+    atom_to_tok = []
+    tok = 0
+    for ch in st[0]:
+        for res in ch:
+            heavy = [a for a in res if a.element.name != "H"]
+            if not heavy:
+                continue
+            if res.name.upper() == "TYS":
+                for _ in heavy:
+                    atom_to_tok.append(tok)
+                    tok += 1
+            else:
+                for _ in heavy:
+                    atom_to_tok.append(tok)
+                tok += 1
+    n_tok = tok
+    pae = np.full((n_tok, n_tok), 2.0, dtype=float)
+    (eng_dir / "calib_4Z63_AtPSKR1_PSK_sY_full_data_sample_0.json").write_text(
+        json.dumps({"token_pair_pae": pae.tolist(), "atom_to_token_idx": atom_to_tok}),
+        encoding="utf-8",
+    )
+    (eng_dir / "calib_4Z63_AtPSKR1_PSK_sY_summary_confidence_sample_0.json").write_text(
+        json.dumps({"iptm": 0.95}),
+        encoding="utf-8",
+    )
+
+    df = load_ipsae_tables(tmp_path / "OpenDDE_Results", engine_name="opendde")
+    assert len(df) == 1
+    assert df.loc[0, "jobname"] == "calib_4Z63_AtPSKR1_PSK_sY"
+    assert df.loc[0, "ipTM"] == 0.95
+    assert df.loc[0, "ipSAE"] > 0.85
+    assert df.loc[0, "ipSAE_d0chn"] > 0.90
+

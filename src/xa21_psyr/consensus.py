@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from Bio.Align import PairwiseAligner
 
-SULFATE_OXYGEN_NAMES = {"O1S", "O2S", "O3S", "OS1", "OS2", "OS3", "O1P", "O2P", "O3P", "OP1", "OP2", "OP3"}
+SULFATE_OXYGEN_NAMES = {"O1", "O2", "O3", "O1S", "O2S", "O3S", "OS1", "OS2", "OS3", "O1P", "O2P", "O3P", "OP1", "OP2", "OP3"}
 AROMATIC_RING_ATOMS = {"CG", "CD1", "CD2", "CE1", "CE2", "CZ", "NE1", "CE3", "CZ2", "CZ3", "CH2", "ND1", "NE2"}
 AROMATIC_RESNAMES = {"TYR", "PHE", "TRP", "HIS", "TYS", "PTR"}
 BASIC_ATOMS = {"NH1", "NH2", "NE", "NZ", "ND1", "NE2"}
