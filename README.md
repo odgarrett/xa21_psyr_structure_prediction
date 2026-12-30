@@ -15,6 +15,8 @@ xa21_psyr_structure_prediction/
 ├── docs/
 │   ├── benchmark_and_provenance.md        # Auto-generated UniProt, RCSB PDB, FASTA SHA-256, & DOI log
 │   └── colab_workflow_guide.md            # Step-by-step Google Colab runbook (MSA -> Smoke Test -> 5 Engines)
+├── notebooks/
+│   └── 01_module1_sequence_and_job_prep.ipynb  # Interactive Colab/Jupyter walkthrough importing curation & manifest scripts
 ├── data/
 │   ├── sequences/
 │   │   ├── raw/                           # Verbatim FASTAs from Google Drive
@@ -43,7 +45,10 @@ xa21_psyr_structure_prediction/
 
 ## Quick Start
 
-### 1. Local Setup & Verification
+### 1. Local Setup & Verification (or Interactive Walkthrough)
+For an interactive, collaborator-friendly walkthrough of every sequence, hydropathy/ECD trim boundary, PDB calibration control, and Colab CSV manifest, open [`notebooks/01_module1_sequence_and_job_prep.ipynb`](notebooks/01_module1_sequence_and_job_prep.ipynb) (works in both Google Colab and local Jupyter).
+
+To run directly from the CLI:
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
