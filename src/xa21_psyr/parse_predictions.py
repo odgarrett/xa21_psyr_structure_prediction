@@ -192,6 +192,54 @@ def compute_ipsae_from_boltz2_npz(
     return _compute_ipsae_from_pae_arrays(pae, idx0, idx1, pae_cutoff=pae_cutoff)
 
 
+_STANDARD_POLYMER_RES = {
+    "ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE",
+    "LEU", "LYS", "MET", "PHE", "PRO", "SER", "THR", "TRP", "TYR", "VAL",
+    "UNK", "DA", "DC", "DG", "DT", "A", "C", "G", "U",
+}
+
+
+def compute_ipsae_from_openfold3_json(
+    cif_path: Path,
+    conf_json_path: Path,
+    pae_cutoff: float = 10.0,
+) -> dict[str, float]:
+    """Compute Dunbrack (2025) residue-level ipSAE (d0res and d0chn) directly from
+    OpenFold3 0.5.1 `<job>_seed_*_sample_*_confidences.json` + `_model.cif`.
+
+    OpenFold3 tokenizes standard residues as 1 token and non-canonical residues
+    (e.g., TYS = 16 heavy atoms, HYP = 8 heavy atoms) as 1 token per heavy atom.
+    We map each residue to its single CA token (or first heavy-atom token if no CA).
+    """
+    data = json.loads(conf_json_path.read_text(encoding="utf-8"))
+    pae = np.asarray(data["pae"], dtype=float)
+    st = gemmi.read_structure(str(cif_path))
+
+    chain_toks: dict[str, np.ndarray] = {}
+    tok_cursor = 0
+    for ch in st[0]:
+        toks: list[int] = []
+        for res in ch:
+            heavy = [a for a in res if a.element.name != "H"]
+            if not heavy:
+                continue
+            if res.name.strip().upper() in _STANDARD_POLYMER_RES:
+                toks.append(tok_cursor)
+                tok_cursor += 1
+            else:
+                ca_off = next((i for i, a in enumerate(heavy) if a.name == "CA"), 0)
+                toks.append(tok_cursor + ca_off)
+                tok_cursor += len(heavy)
+        if toks:
+            chain_toks[ch.name] = np.asarray(toks, dtype=int)
+
+    if len(chain_toks) < 2 or tok_cursor != pae.shape[0]:
+        raise ValueError(f"OpenFold3 PAE shape {pae.shape} != token count {tok_cursor} in {cif_path}")
+    ordered = sorted(chain_toks.items(), key=lambda kv: len(kv[1]), reverse=True)
+    idx0, idx1 = ordered[0][1], ordered[-1][1]
+    return _compute_ipsae_from_pae_arrays(pae, idx0, idx1, pae_cutoff=pae_cutoff)
+
+
 def _find_col(df: pd.DataFrame, candidates: list[str]) -> str | None:
     lower_map = {c.lower().strip(): c for c in df.columns}
     for cand in candidates:
@@ -367,10 +415,68 @@ def load_ipsae_tables(engine_dir: Path, engine_name: str | None = None) -> pd.Da
     fallback_df = _load_protenix_like_full_data(engine_dir, engine, existing_jobs)
     if not fallback_df.empty:
         frames.append(fallback_df)
+        existing_jobs.update(fallback_df["jobname"].unique())
+
+    of3_df = _load_openfold3_confidences(engine_dir, engine, existing_jobs)
+    if not of3_df.empty:
+        frames.append(of3_df)
 
     if not frames:
         return pd.DataFrame(columns=["engine", "jobname", "model_id", "ipSAE", "ipTM", "pDockQ2", "LIS", "source_csv"])
     return pd.concat(frames, ignore_index=True).dropna(subset=["ipSAE"])
+
+
+def _load_openfold3_confidences(engine_dir: Path, engine: str, existing_jobs: set[str]) -> pd.DataFrame:
+    """Direct loader computing exact Dunbrack ipSAE from OpenFold3 0.5.1
+    `<job>_seed_<S>_sample_<K>_confidences.json` + `_model.cif` + `_confidences_aggregated.json`."""
+    rows: list[dict[str, Any]] = []
+    for conf_path in sorted(engine_dir.rglob("*_confidences.json")):
+        if conf_path.name.endswith("_confidences_aggregated.json"):
+            continue
+        m = re.match(r"^(.*)_seed_(\d+)_sample_(\d+)_confidences\.json$", conf_path.name)
+        if not m:
+            continue
+        jobname, seed_id, sample_idx = m.group(1), m.group(2), m.group(3)
+        if jobname in existing_jobs:
+            continue
+        cif_path = conf_path.with_name(f"{jobname}_seed_{seed_id}_sample_{sample_idx}_model.cif")
+        if not cif_path.exists():
+            continue
+        try:
+            ip = compute_ipsae_from_openfold3_json(cif_path, conf_path)
+        except Exception:
+            continue
+        agg_path = conf_path.with_name(f"{jobname}_seed_{seed_id}_sample_{sample_idx}_confidences_aggregated.json")
+        iptm = float("nan")
+        ptm = float("nan")
+        if agg_path.exists():
+            try:
+                agg = json.loads(agg_path.read_text(encoding="utf-8"))
+                iptm = float(agg.get("iptm", float("nan")))
+                ptm = float(agg.get("ptm", float("nan")))
+            except Exception:
+                pass
+        rows.append(
+            {
+                "engine": engine,
+                "jobname": jobname,
+                "model_id": f"seed_{seed_id}_sample_{sample_idx}",
+                "ipSAE": ip["ipSAE"],
+                "ipSAE_a2b": ip["ipSAE_a2b"],
+                "ipSAE_b2a": ip["ipSAE_b2a"],
+                "ipSAE_d0chn": ip["ipSAE_d0chn"],
+                "min_pae_a2b": ip["min_pae_a2b"],
+                "min_pae_b2a": ip["min_pae_b2a"],
+                "ipTM": iptm,
+                "pTM": ptm,
+                "pDockQ2": float("nan"),
+                "LIS": float("nan"),
+                "source_csv": str(conf_path),
+            }
+        )
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows)
 
 
 def discover_structure_files(engine_dir: Path, known_jobnames: list[str]) -> dict[str, list[Path]]:
