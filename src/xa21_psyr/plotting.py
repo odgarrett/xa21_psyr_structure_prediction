@@ -85,11 +85,11 @@ def plot_calibration_strip(
     ax.set_ylabel("Top-ranked ipSAE")
     ax.set_xlabel("Structure Prediction Engine")
     ax.set_title("Per-Engine Empirical Calibration (Literature-Backed vs. Inferred Controls)")
-    ax.legend(title="Control Category", frameon=True, loc="lower right", fontsize=8)
+    ax.legend(title="Control Category", frameon=True, loc="upper left", bbox_to_anchor=(1.02, 1.0), fontsize=8)
     sns.despine(ax=ax)
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path)
+    fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
 
 

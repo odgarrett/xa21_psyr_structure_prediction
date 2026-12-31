@@ -80,7 +80,7 @@ To fit comfortably inside a **200 CU/month Google AI Pro** allowance (~75–115 
 |---|---|---|---|
 | **`Boltz2.ipynb`** | `<PROJECT_REL>/results/Module1/Boltz2_Results` | L4 / A100 *(T4 works)* | `recycling_steps=3`, `diffusion_samples=3`, `seed=42`, `enable_ipsae=True`, `skip_existing=True` |
 | **`OpenDDE.ipynb`** | `<PROJECT_REL>/results/Module1/OpenDDE_Results` | **L4 / A100 / G4** *(no T4)* | `model_name="opendde_v1"`, `num_cycles=10`, `diffusion_samples=3`, `seeds="101"`, `autopurge=False`, `skip_existing=True` |
-| **`Protenix.ipynb`** | `<PROJECT_REL>/results/Module1/Protenix_Results` | L4 / A100 / G4 | `model_name="protenix-v2"`, `num_cycles=10`, `diffusion_samples=3`, `seeds="101"`, `autopurge=False`, `skip_existing=True` |
+| **`Protenix.ipynb`** | `<PROJECT_REL>/results/Module1/Protenix_Results` | L4 / A100 / G4 | `model_name="protenix_base_default_v1.0.0"` *(Apache-2.0; ByteDance gated `protenix-v2.pt`)*, `num_cycles=10`, `diffusion_samples=3`, `seeds="101"`, `autopurge=False`, `skip_existing=True` |
 | **`OpenFold3.ipynb`** | `<PROJECT_REL>/results/Module1/OpenFold3_Results` | L4 / A100 / G4 | `num_recycles=10`, `num_model_seeds=1`, `num_diffusion_samples=3`, `seeds="42"`, `enable_ipsae=True`, `skip_existing=True` |
 | **`IntelliFold.ipynb`** *(optional 5th)* | `<PROJECT_REL>/results/Module1/IntelliFold_Results` | L4 / A100 / G4 | `seeds="42,43,44"`, `enable_ipsae=True`, `skip_existing=True` |
 

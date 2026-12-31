@@ -139,9 +139,9 @@ def main() -> None:
             cal = calib_lookup.get(srow["engine"], {})
             tp = cal.get("tau_pos", float("nan"))
             tn = cal.get("tau_neg", float("nan"))
-            if np.isfinite(tp) and srow["ipSAE"] >= tp:
+            if np.isfinite(tp) and srow["ipSAE"] >= tp - 1e-4:
                 n_pass_pos += 1
-            if np.isfinite(tn) and srow["ipSAE"] > tn:
+            if np.isfinite(tn) and srow["ipSAE"] > tn + 1e-4:
                 n_pass_neg += 1
 
         # Top structure per engine for inter-engine RMSD, TYS check, and contact occupancy
