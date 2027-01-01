@@ -420,6 +420,11 @@ def load_ipsae_tables(engine_dir: Path, engine_name: str | None = None) -> pd.Da
     of3_df = _load_openfold3_confidences(engine_dir, engine, existing_jobs)
     if not of3_df.empty:
         frames.append(of3_df)
+        existing_jobs.update(of3_df["jobname"].unique())
+
+    esm2_df = _load_esmfold2_confidences(engine_dir, engine, existing_jobs)
+    if not esm2_df.empty:
+        frames.append(esm2_df)
 
     if not frames:
         return pd.DataFrame(columns=["engine", "jobname", "model_id", "ipSAE", "ipTM", "pDockQ2", "LIS", "source_csv"])
@@ -431,7 +436,7 @@ def _load_openfold3_confidences(engine_dir: Path, engine: str, existing_jobs: se
     `<job>_seed_<S>_sample_<K>_confidences.json` + `_model.cif` + `_confidences_aggregated.json`."""
     rows: list[dict[str, Any]] = []
     for conf_path in sorted(engine_dir.rglob("*_confidences.json")):
-        if conf_path.name.endswith("_confidences_aggregated.json"):
+        if conf_path.name.endswith("_confidences_aggregated.json") or conf_path.name.endswith("_summary_confidences.json"):
             continue
         m = re.match(r"^(.*)_seed_(\d+)_sample_(\d+)_confidences\.json$", conf_path.name)
         if not m:
@@ -461,6 +466,59 @@ def _load_openfold3_confidences(engine_dir: Path, engine: str, existing_jobs: se
                 "engine": engine,
                 "jobname": jobname,
                 "model_id": f"seed_{seed_id}_sample_{sample_idx}",
+                "ipSAE": ip["ipSAE"],
+                "ipSAE_a2b": ip["ipSAE_a2b"],
+                "ipSAE_b2a": ip["ipSAE_b2a"],
+                "ipSAE_d0chn": ip["ipSAE_d0chn"],
+                "min_pae_a2b": ip["min_pae_a2b"],
+                "min_pae_b2a": ip["min_pae_b2a"],
+                "ipTM": iptm,
+                "pTM": ptm,
+                "pDockQ2": float("nan"),
+                "LIS": float("nan"),
+                "source_csv": str(conf_path),
+            }
+        )
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows)
+
+
+def _load_esmfold2_confidences(engine_dir: Path, engine: str, existing_jobs: set[str]) -> pd.DataFrame:
+    """Direct loader computing exact Dunbrack ipSAE from ESMFold2
+    `<job>_seed-<S>_sample-<K>_confidences.json` + `_model.cif` + `_summary_confidences.json`."""
+    rows: list[dict[str, Any]] = []
+    for conf_path in sorted(engine_dir.rglob("*_confidences.json")):
+        if conf_path.name.endswith("_summary_confidences.json") or conf_path.name.endswith("_confidences_aggregated.json"):
+            continue
+        m = re.match(r"^(.*)_seed-(\d+)_sample-(\d+)_confidences\.json$", conf_path.name)
+        if not m:
+            continue
+        jobname, seed_id, sample_idx = m.group(1), m.group(2), m.group(3)
+        if jobname in existing_jobs:
+            continue
+        cif_path = conf_path.with_name(f"{jobname}_seed-{seed_id}_sample-{sample_idx}_model.cif")
+        if not cif_path.exists():
+            continue
+        try:
+            ip = compute_ipsae_from_openfold3_json(cif_path, conf_path)
+        except Exception:
+            continue
+        sum_path = conf_path.with_name(f"{jobname}_seed-{seed_id}_sample-{sample_idx}_summary_confidences.json")
+        iptm = float("nan")
+        ptm = float("nan")
+        if sum_path.exists():
+            try:
+                summary = json.loads(sum_path.read_text(encoding="utf-8"))
+                iptm = float(summary.get("iptm", float("nan")))
+                ptm = float(summary.get("ptm", float("nan")))
+            except Exception:
+                pass
+        rows.append(
+            {
+                "engine": engine,
+                "jobname": jobname,
+                "model_id": f"seed-{seed_id}_sample-{sample_idx}",
                 "ipSAE": ip["ipSAE"],
                 "ipSAE_a2b": ip["ipSAE_a2b"],
                 "ipSAE_b2a": ip["ipSAE_b2a"],
