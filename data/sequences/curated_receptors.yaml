@@ -5,8 +5,7 @@ XA21_ECD:
   uniprot_accession: Q40640
   uniprot_url: https://rest.uniprot.org/uniprotkb/Q40640.json
   uniprot_exact_match: true
-  provenance_summary: UniProt Q40640 (reviewed; 100% identical to GenBank AAC49123.1; Song et al. 1995,
-    Science 10.1126/science.270.5243.1804).
+  provenance_summary: UniProt Q40640 (reviewed; 100% identical to GenBank AAC49123.1; Song et al. 1995, Science 10.1126/science.270.5243.1804).
   full_length: 1025
   signal_peptide:
   - 1
@@ -30,8 +29,7 @@ OsPSYR1_ECD:
   uniprot_accession: Q6YT77
   uniprot_url: https://rest.uniprot.org/uniprotkb/Q6YT77.json
   uniprot_exact_match: true
-  provenance_summary: UniProt Q6YT77 (RAP-DB Os07g0152200 / MSU LOC_Os07g05740.1; 100% identical to Drive
-    FASTA).
+  provenance_summary: UniProt Q6YT77 (RAP-DB Os07g0152200 / MSU LOC_Os07g05740.1; 100% identical to Drive FASTA).
   full_length: 1109
   signal_peptide:
   - 1
@@ -56,10 +54,7 @@ OsPSYR2_ECD:
   uniprot_accession: null
   uniprot_url: null
   uniprot_exact_match: false
-  provenance_summary: MSU Rice Genome Annotation LOC_Os04g42700.1 (Drive FASTA). No reviewed full-length
-    UniProt entry matched directly; Signal/ECD/TM boundaries transferred reproducibly via global BLOSUM62
-    alignment against UniProt-annotated OsPSYR1 (Q6YT77) and cross-checked with Kyte-Doolittle hydropathy
-    peaks.
+  provenance_summary: MSU Rice Genome Annotation LOC_Os04g42700.1 (Drive FASTA). No reviewed full-length UniProt entry matched directly; Signal/ECD/TM boundaries transferred reproducibly via global BLOSUM62 alignment against UniProt-annotated OsPSYR1 (Q6YT77) and cross-checked with Kyte-Doolittle hydropathy peaks.
   alignment_derivation:
     reference: OsPSYR1 (UniProt Q6YT77)
     percent_identity: 51.83
@@ -89,3 +84,27 @@ OsPSYR2_ECD:
     LRR05_aromatic_sTyr: Y179 (YSNNL; MIRA Fig. 2D/E)
     LRR06_RxG_sTyr: "R201-L202-G203 (RLGQ; MIRA Fig. 2D/E \u2014 diverges from OsPSYR1 RAGL at 202/204)"
     LRR07_GLAQ: G225-L226-A227-Q228 (GLAQN; MIRA Fig. 2D/E)
+OsSERK2_ECD:
+  protein_name: OsSERK2
+  source_fasta: UniProt:Q7XV05 (reviewed Swiss-Prot)
+  fasta_id: OsSERK2_LOC_Os04g38480.1
+  uniprot_accession: Q7XV05
+  uniprot_url: https://rest.uniprot.org/uniprotkb/Q7XV05.json
+  uniprot_exact_match: true
+  provenance_summary: "UniProt Q7XV05 (reviewed Swiss-Prot; RAP-DB Os04g0457800 / MSU LOC_Os04g38480; Chen et al. 2014 Plant Cell 10.1105/tpc.114.129791 \u2014 known XA21 co-receptor)."
+  full_length: 628
+  signal_peptide:
+  - 1
+  - 31
+  ecd_range:
+  - 32
+  - 242
+  ecd_length: 211
+  transmembrane:
+  - 243
+  - 263
+  ecd_sequence: NTEGDALYSLRQSLKDANNVLQSWDPTLVNPCTWFHVTCNPDNSVIRVDLGNAQLSGALVPQLGQLKNLQYLELYSNNISGTIPNELGNLTNLVSLDLYLNNFTGFIPETLGQLYKLRFLRLNNNSLSGSIPKSLTNITTLQVLDLSNNNLSGEVPSTGSFSLFTPISFANNKDLCGPGTTKPCPGAPPFSPPPPFNPPTPTVSQGDSKTG
+  full_sequence: MAEARLLRRRRLCLAVPFVWVVAVAVSRVGANTEGDALYSLRQSLKDANNVLQSWDPTLVNPCTWFHVTCNPDNSVIRVDLGNAQLSGALVPQLGQLKNLQYLELYSNNISGTIPNELGNLTNLVSLDLYLNNFTGFIPETLGQLYKLRFLRLNNNSLSGSIPKSLTNITTLQVLDLSNNNLSGEVPSTGSFSLFTPISFANNKDLCGPGTTKPCPGAPPFSPPPPFNPPTPTVSQGDSKTGAIAGGVAAAAALLFAVPAIGFAWWRRRKPEEHFFDVPAEEDPEVHLGQLKRFSLRELQVATDNFSNKNILGRGGFGKVYKGRLADGSLVAVKRLKEERTPGGELQFQTEVEMISMAVHRNLLRLRGFCMTPTERLLVYPYMANGSVASRLRERQPNDPPLEWQTRTRIALGSARGLSYLHDHCDPKIIHRDVKAANILLDEDFEAVVGDFGLAKLMDYKDTHVTTAVRGTIGHIAPEYLSTGKSSEKTDVFGYGIMLLELITGQRAFDLARLANDDDVMLLDWVKGLLKEKKVEMLVDPDLQSGFVEHEVESLIQVALLCTQGSPMDRPKMSEVVRMLEGDGLAERWEEWQKVEVVRQEAELAPRHNDWIVDSTYNLRAMELSGPR
+  key_motifs:
+    LRR_count: 5 LRRs (LRR1-4 annotated 97-194; C-terminal Cys-cap 211-220; SPP stalk 221-242)
+    BRI1_interaction_site: 'L128 (UniProt mutagenesis: abolishes BRI1 binding)'
